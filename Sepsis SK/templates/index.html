@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="fade-in">
+    {% if error %}
+    <div class="risk-alert risk-high">
+        <i class="ph-bold ph-warning-circle"></i>
+        <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    <div class="glass-container">
+        <h2 style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 10px;">
+            <i class="ph-bold ph-identification-card" style="color: var(--primary);"></i>
+            Clinical Data Acquisition
+        </h2>
+
+        <form action="/predict" method="POST" class="neoguard-form">
+            <!-- Patient Identification -->
+            <div class="form-group" style="grid-column: span 3;">
+                <label for="patient_uid">Patient Unique Identifier (UID)</label>
+                <div style="display: flex; gap: 10px;">
+                    <input type="text" name="patient_uid" id="patient_uid" placeholder="NEO-2026-XXXX" required
+                        style="flex-grow: 1;">
+                    <div
+                        style="background: #e2e8f0; padding: 10px 15px; border-radius: 12px; font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 5px;">
+                        <i class="ph ph-database-backup"></i>
+                        Auto-Link History
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="HR">Heart Rate (HR) <span
+                        style="font-weight: 400; color: var(--text-muted);">bpm</span></label>
+                <input type="number" step="0.1" name="HR" id="HR" placeholder="e.g. 140" required>
+            </div>
+
+            <div class="form-group">
+                <label for="O2Sat">O2 Saturation <span
+                        style="font-weight: 400; color: var(--text-muted);">%</span></label>
+                <input type="number" step="0.1" name="O2Sat" id="O2Sat" placeholder="e.g. 98" required>
+            </div>
+
+            <div class="form-group">
+                <label for="Temp">Temperature <span
+                        style="font-weight: 400; color: var(--text-muted);">°C</span></label>
+                <input type="number" step="0.1" name="Temp" id="Temp" placeholder="e.g. 37.2" required>
+            </div>
+
+            <div class="form-group">
+                <label for="SBP">Systolic BP <span
+                        style="font-weight: 400; color: var(--text-muted);">mmHg</span></label>
+                <input type="number" step="0.1" name="SBP" id="SBP" placeholder="e.g. 65" required>
+            </div>
+
+            <div class="form-group">
+                <label for="MAP">MAP <span style="font-weight: 400; color: var(--text-muted);">mmHg</span></label>
+                <input type="number" step="0.1" name="MAP" id="MAP" placeholder="e.g. 45" required>
+            </div>
+
+            <div class="form-group">
+                <label for="DBP">Diastolic BP <span
+                        style="font-weight: 400; color: var(--text-muted);">mmHg</span></label>
+                <input type="number" step="0.1" name="DBP" id="DBP" placeholder="e.g. 35" required>
+            </div>
+
+            <div class="form-group">
+                <label for="Resp">Respiration Rate <span
+                        style="font-weight: 400; color: var(--text-muted);">bpm</span></label>
+                <input type="number" step="0.1" name="Resp" id="Resp" placeholder="e.g. 45" required>
+            </div>
+
+            <div class="form-group">
+                <label for="WBC">WBC Count <span
+                        style="font-weight: 400; color: var(--text-muted);">10⁹/L</span></label>
+                <input type="number" step="0.1" name="WBC" id="WBC" placeholder="e.g. 12" required>
+            </div>
+
+            <div class="form-group">
+                <label for="Lactate">Lactate <span
+                        style="font-weight: 400; color: var(--text-muted);">mmol/L</span></label>
+                <input type="number" step="0.1" name="Lactate" id="Lactate" placeholder="e.g. 1.2" required>
+            </div>
+
+            <button type="submit" class="btn-primary">
+                <i class="ph-bold ph-lightning"></i>
+                NeoGuard Intelligence Assessment
+            </button>
+        </form>
+    </div>
+
+    <!-- Features Section -->
+    <div class="stats-grid" style="margin-top: 2rem;">
+        <div class="stat-card">
+            <i class="ph-bold ph-brain" style="font-size: 1.5rem; color: var(--primary); margin-bottom: 1rem;"></i>
+            <h3>Deep Ensemble</h3>
+            <p style="font-size: 0.85rem; color: var(--text-muted);">XGBoost + LSTM architectures for temporal pattern
+                recognition.</p>
+        </div>
+        <div class="stat-card">
+            <i class="ph-bold ph-clock-counter-clockwise"
+                style="font-size: 1.5rem; color: var(--secondary); margin-bottom: 1rem;"></i>
+            <h3>History Tracking</h3>
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Automatic time-series analysis for every patient
+                session.</p>
+        </div>
+        <div class="stat-card">
+            <i class="ph-bold ph-file-pdf" style="font-size: 1.5rem; color: var(--accent); margin-bottom: 1rem;"></i>
+            <h3>Clinical Reports</h3>
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Generate enterprise-ready clinical reports
+                instantly.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

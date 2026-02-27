@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="top-bar">
+        <div class="search-box" style="display: flex; gap: 10px; flex-grow: 1; max-width: 500px;">
+            <input type="text" id="patientSearch" placeholder="Search Patient UID (e.g. NEO-2026-001)"
+                style="padding: 10px 16px; border-radius: 12px; border: 1px solid var(--border); flex-grow: 1;">
+            <button onclick="fetchHistory()" class="btn-primary" style="margin: 0; width: auto; padding: 0 20px;">
+                <i class="ph ph-magnifying-glass"></i>
+            </button>
+        </div>
+        <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">
+            LAST UPDATED: <span id="lastUpdate">JUST NOW</span>
+        </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <h3>Recent Assessments</h3>
+            <div class="value" id="assessCount">0</div>
+        </div>
+        <div class="stat-card">
+            <h3>Avg. Risk Score</h3>
+            <div class="value" id="avgRisk">0%</div>
+        </div>
+        <div class="stat-card">
+            <h3>Peak HR</h3>
+            <div class="value" id="peakHR">--</div>
+        </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 2rem;">
+        <!-- Time Series Chart -->
+        <div class="chart-container" style="margin-top: 0;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <h3>Temporal Vital Sign Analysis</h3>
+                <select id="vitalSelect" onchange="renderChart()"
+                    style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.8rem;">
+                    <option value="hr">Heart Rate (HR)</option>
+                    <option value="o2sat">O2 Saturation</option>
+                    <option value="temp">Temperature</option>
+                    <option value="resp">Respiration</option>
+                </select>
+            </div>
+            <canvas id="timeSeriesChart" style="max-height: 400px;"></canvas>
+        </div>
+
+        <!-- History Sidebar -->
+        <div class="glass-container">
+            <h3 style="margin-bottom: 1.5rem; font-size: 1.1rem;">Session History</h3>
+            <div id="historyList" style="display: flex; flex-direction: column; gap: 12px;">
+                <div style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                    <i class="ph ph-user-circle-plus" style="font-size: 2rem; margin-bottom: 10px; display: block;"></i>
+                    Enter a Patient UID to view analytics
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let chart;
+    let currentPatientData = null;
+
+    function fetchHistory() {
+        const uid = document.getElementById('patientSearch').value;
+        if (!uid) return alert("Please enter a Patient UID");
+
+        showLoader();
+        fetch(`/api/history/${uid}`)
+            .then(res => res.json())
+            .then(data => {
+                hideLoader();
+                if (data.error) return alert(data.error);
+                currentPatientData = data;
+                updateDashboard();
+            })
+            .catch(err => {
+                hideLoader();
+                console.error(err);
+            });
+    }
+
+    function updateDashboard() {
+        const data = currentPatientData;
+        if (!data || !data.logs || data.logs.length === 0) return;
+
+        document.getElementById('assessCount').innerText = data.logs.length;
+
+        // Calculate Metrics
+        const riskScores = data.logs.map(l => l.prediction_score * 100);
+        const hrValues = data.logs.map(l => l.hr);
+
+        const avgRisk = riskScores.reduce((a, b) => a + b, 0) / riskScores.length;
+        const peakHR = Math.max(...hrValues);
+
+        document.getElementById('avgRisk').innerText = avgRisk.toFixed(1) + '%';
+        document.getElementById('peakHR').innerText = Math.round(peakHR);
+        document.getElementById('lastUpdate').innerText = new Date().toLocaleTimeString();
+
+        // Update History List
+        const list = document.getElementById('historyList');
+        list.innerHTML = '';
+        data.logs.slice().reverse().forEach(log => {
+            const item = document.createElement('div');
+            item.className = 'nav-link';
+            item.style.color = 'var(--text-main)';
+            item.style.background = '#f8fafc';
+            item.style.border = '1px solid var(--border)';
+            item.innerHTML = `
+                <div style="flex-grow: 1;">
+                    <p style="font-size: 0.85rem; font-weight: 700;">${log.prediction_label}</p>
+                    <p style="font-size: 0.7rem; color: var(--text-muted);">${new Date(log.timestamp).toLocaleString()}</p>
+                </div>
+                <div style="font-weight: 700; color: ${log.prediction_label === 'High Risk' ? 'var(--danger)' : 'var(--success)'}">
+                    ${(log.prediction_score * 100).toFixed(1)}%
+                </div>
+            `;
+            list.appendChild(item);
+        });
+
+        renderChart();
+    }
+
+    function renderChart() {
+        const data = currentPatientData;
+        if (!data || !data.logs || data.logs.length === 0) return;
+
+        const vitalKey = document.getElementById('vitalSelect').value;
+        const vitalLabel = document.getElementById('vitalSelect').options[document.getElementById('vitalSelect').selectedIndex].text;
+
+        const ctx = document.getElementById('timeSeriesChart').getContext('2d');
+        if (chart) chart.destroy();
+
+        const labels = data.logs.map(l => new Date(l.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+        const vitalData = data.logs.map(l => l[vitalKey]);
+        const rawRisk = data.logs.map(l => l.prediction_score * 100);
+
+        // Simple Temporal Smoothing (Moving Average) for visualization
+        const smoothedRisk = rawRisk.map((val, i, arr) => {
+            const window = arr.slice(Math.max(0, i - 2), i + 1);
+            return window.reduce((a, b) => a + b, 0) / window.length;
+        });
+
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: vitalLabel,
+                        data: vitalData,
+                        borderColor: '#6366f1',
+                        backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2
+                    },
+                    {
+                        label: 'Smoothed Sepsis Risk (%)',
+                        data: smoothedRisk,
+                        borderColor: '#ef4444',
+                        backgroundColor: 'rgba(239, 68, 68, 0.05)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 3,
+                        yAxisID: 'y1'
+                    },
+                    {
+                        label: 'Raw AI Output',
+                        data: rawRisk,
+                        borderColor: '#94a3b8',
+                        borderWidth: 1,
+                        pointRadius: 0,
+                        borderDash: [5, 5],
+                        fill: false,
+                        yAxisID: 'y1'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { intersect: false, mode: 'index' },
+                plugins: {
+                    legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 6 } }
+                },
+                scales: {
+                    y: { type: 'linear', display: true, position: 'left', title: { display: true, text: vitalLabel }, grid: { borderDash: [2, 2] } },
+                    y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Risk Score' }, min: 0, max: 100 }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}
